@@ -66,8 +66,21 @@ btn.addEventListener('click',async()=>{
  }
 });
 const params=new URLSearchParams(location.search);
-if(params.has('authError')) display('Googleログインを完了できませんでした。もう一度お試しください。');
-else refresh();
+const codes={
+  config:'Cloudflare の認証設定が不足しています。',
+  flow:'ログイン用Cookieが見つかりません。Cookieの設定を確認してください。',
+  storage:'OAuthデータの読み取りに失敗しました。D1データベースを確認してください。',
+  expired:'ログインの有効期限が切れました。もう一度お試しください。',
+  cancelled:'Googleでの認証がキャンセルまたは拒否されました。',
+  token:'Google認証コードの交換に失敗しました。Supabaseの設定を確認してください。',
+  user:'Supabaseのユーザー確認に失敗しました。',
+  identity:'Google認証済みユーザーとして確認できませんでした。',
+  database:'認証後のセッション保存に失敗しました。D1データベースを確認してください。'
+};
+if(params.has('authError')){
+  const code=(params.get('authError')||'unknown').slice(0,60);
+  display((codes[code]||'Googleログインを完了できませんでした。')+'（エラー：'+code+'）');
+} else refresh();
 </script>
 </body>
 </html>

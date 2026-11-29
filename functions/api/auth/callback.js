@@ -1,0 +1,70 @@
+import {config, getCookie, oauthCookie, sessionCookie, randomSecret, sha} from '../../../edge/auth.js';
+const back = (origin, path, cookies = []) => {
+  const headers = new Headers({'Location': origin + path, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'});
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(null, {status: 303, headers});
+};
+export async function onRequestGet({request, env}) {
+  const c = config(env, request);
+  const origin = new URL(request.url).origin;
+  if (!c) return back(origin, '/?authError=config');
+  const clearFlow = oauthCookie('', 0);
+  const rawFlow = getCookie(request, 'mk_oauth', 'flow');
+  if (!rawFlow) return back(c.origin, '/?authError=flow', [clearFlow]);
+  let row;
+  try {
+    // Atomic consume ensures the same callback/flow cannot be replayed.
+    row = await c.db.prepare(
+      'DELETE FROM app_oauth_flows WHERE flow_hash = ? RETURNING verifier, return_path, previous_session_hash, expires_at_ms'
+    ).bind(await sha(rawFlow)).first();
+  } catch { return back(c.origin, '/?authError=storage', [clearFlow]); }
+  if (!row || row.expires_at_ms <= Date.now()) return back(c.origin, '/?authError=expired', [clearFlow]);
+  const params = new URL(request.url).searchParams;
+  const code = params.get('code');
+  if (params.has('error') || !code || code.length > 4096) return back(c.origin, '/?authError=cancelled', [clearFlow]);
+  try {
+    const tokenResponse = await fetch(c.supabase + '/auth/v1/token?grant_type=pkce', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+      headers: {'apikey':c.key, 'Content-Type':'application/json'},
+      body: JSON.stringify({auth_code: code, code_verifier: row.verifier})
+    });
+    if (!tokenResponse.ok) throw Error('TOKEN_EXCHANGE');
+    const token = await tokenResponse.json();
+    if (typeof token.access_token !== 'string' || !token.access_token) throw Error('NO_TOKEN');
+    const userResponse = await fetch(c.supabase + '/auth/v1/user', {
+      redirect:'error', signal:AbortSignal.timeout(12000),
+      headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
+    });
+    if (!userResponse.ok) throw Error('VERIFY_FAILED');
+    const user = await userResponse.json();
+    if (typeof user.id !== 'string' || !user.id || typeof user.email !== 'string' ||
+        !user.email.includes('@') || !user.email_confirmed_at || user.is_anonymous ||
+        !Array.isArray(user.identities) || !user.identities.some(i => i.provider === 'google'))
+      throw Error('IDENTITY_NOT_GOOGLE');
+    const account = await sha('supabase:' + c.supabase + ':' + user.id);
+    const sessionRaw = randomSecret('session'), sessionHash = await sha(sessionRaw);
+    const now = Date.now();
+    let memberships = '{}';
+    if (row.previous_session_hash) {
+      const prior = await c.db.prepare(
+        'SELECT memberships_json FROM app_sessions WHERE session_hash = ? AND revoked_at_ms IS NULL AND expires_at_ms > ?'
+      ).bind(row.previous_session_hash, now).first();
+      if (prior) memberships = prior.memberships_json;
+    }
+    const name = String(user.user_metadata?.full_name || user.user_metadata?.name || '').slice(0, 35);
+    const batch = [
+      c.db.prepare(
+        'INSERT INTO app_accounts(id, provider, provider_subject, email, email_verified, display_name, disabled, created_at_ms, updated_at_ms) ' +
+        'VALUES(?, ?, ?, ?, 1, ?, 0, ?, ?) ' +
+        'ON CONFLICT(id) DO UPDATE SET email = excluded.email, email_verified = 1, updated_at_ms = excluded.updated_at_ms'
+      ).bind(account, 'supabase:' + c.supabase, user.id, user.email, name, now, now),
+      c.db.prepare(
+        'INSERT INTO app_sessions(session_hash, session_id, account_id, memberships_json, created_at_ms, expires_at_ms, revoked_at_ms) VALUES(?,?,?,?,?,?,NULL)'
+      ).bind(sessionHash, crypto.randomUUID(), account, memberships, now, now + 43200000)
+    ];
+    await c.db.batch(batch);
+    return back(c.origin, row.return_path || '/?account=1', [clearFlow, sessionCookie(sessionRaw)]);
+  } catch {
+    return back(c.origin, '/?authError=googleFailed', [clearFlow]);
+  }
+}

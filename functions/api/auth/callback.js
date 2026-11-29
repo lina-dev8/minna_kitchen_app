@@ -78,10 +78,18 @@ export async function onRequestGet({request, env}) {
     let user = token.user;
     if (!isVerifiedGoogle(user)) {
       // Compatibility fallback for projects whose token response omits profile data.
-      const userResponse = await fetch(c.supabase + '/auth/v1/user', {
-        redirect:'manual', signal:AbortSignal.timeout(12000),
-        headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
-      });
+      let userResponse;
+      try {
+        userResponse = await fetch(c.supabase + '/auth/v1/user', {
+          redirect:'manual', signal:AbortSignal.timeout(12000),
+          headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
+        });
+      } catch (error) {
+        throw Object.assign(Error('VERIFY_CONNECTION'), {
+          safeAuthError: error?.name === 'TimeoutError' || error?.name === 'AbortError'
+            ? 'user_timeout' : 'user_network'
+        });
+      }
       if (!userResponse.ok)
         throw Object.assign(Error('VERIFY_FAILED'), {safeAuthError:'user_http_' + userResponse.status});
       user = await userResponse.json();
@@ -114,7 +122,7 @@ export async function onRequestGet({request, env}) {
     return back(c.origin, row.return_path || '/?account=1', [clearFlow, sessionCookie(sessionRaw)]);
   } catch (error) {
     // Only emit a fixed stage or whitelisted upstream error code.
-    const safe = /^(?:token_(?:(?:301|302|303|307|308|400|401|403|404|422|429|500|502|503|other)(?:_[a-z_]+)?|missing_access_token|network|timeout))$/
+    const safe = /^(?:token_(?:(?:301|302|303|307|308|400|401|403|404|422|429|500|502|503|other)(?:_[a-z_]+)?|missing_access_token|network|timeout)|user_(?:http_[1-5][0-9]{2}|network|timeout))$/
       .test(String(error?.safeAuthError || '')) ? error.safeAuthError : phase;
     return back(c.origin, '/login.html?authError=' + safe, [clearFlow]);
   }

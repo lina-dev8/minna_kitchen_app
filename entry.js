@@ -12,13 +12,15 @@ async function start() {
       if (!response.ok) throw Error('AUTH_UNAVAILABLE');
       const data = await response.json();
       if (!data?.user) {
-        location.replace('/login.html');
+        const authError = params.get('authError');
+        location.replace('/login.html' + (authError ? '?authError=' + encodeURIComponent(authError.slice(0, 60)) : ''));
         return;
       }
     } catch {
       // Fail closed: do not load the general app when identity cannot be verified.
       // Login page displays a configuration error if auth is unavailable.
-      location.replace('/login.html');
+      const authError = params.get('authError');
+      location.replace('/login.html' + (authError ? '?authError=' + encodeURIComponent(authError.slice(0, 60)) : ''));
       return;
     }
   }

@@ -1,4 +1,4 @@
-import {config, getCookie, oauthCookie, sessionCookie, randomSecret, sha} from '../../_lib/auth.js';
+import {config, getCookie, oauthCookie, sessionCookie, randomSecret, sha} from '../../../edge/auth.js';
 const back = (origin, path, cookies = []) => {
   const headers = new Headers({'Location': origin + path, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'});
   for (const c of cookies) headers.append('Set-Cookie', c);

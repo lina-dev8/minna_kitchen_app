@@ -22,6 +22,7 @@ export async function onRequestGet({request, env}) {
   const params = new URL(request.url).searchParams;
   const code = params.get('code');
   if (params.has('error') || !code || code.length > 4096) return back(c.origin, '/?authError=cancelled', [clearFlow]);
+  let phase = 'token';
   try {
     const tokenResponse = await fetch(c.supabase + '/auth/v1/token?grant_type=pkce', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
@@ -31,16 +32,19 @@ export async function onRequestGet({request, env}) {
     if (!tokenResponse.ok) throw Error('TOKEN_EXCHANGE');
     const token = await tokenResponse.json();
     if (typeof token.access_token !== 'string' || !token.access_token) throw Error('NO_TOKEN');
+    phase = 'user';
     const userResponse = await fetch(c.supabase + '/auth/v1/user', {
       redirect:'error', signal:AbortSignal.timeout(12000),
       headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
     });
     if (!userResponse.ok) throw Error('VERIFY_FAILED');
     const user = await userResponse.json();
+    phase = 'identity';
     if (typeof user.id !== 'string' || !user.id || typeof user.email !== 'string' ||
         !user.email.includes('@') || !user.email_confirmed_at || user.is_anonymous ||
         !Array.isArray(user.identities) || !user.identities.some(i => i.provider === 'google'))
       throw Error('IDENTITY_NOT_GOOGLE');
+    phase = 'database';
     const account = await sha('supabase:' + c.supabase + ':' + user.id);
     const sessionRaw = randomSecret('session'), sessionHash = await sha(sessionRaw);
     const now = Date.now();
@@ -65,6 +69,7 @@ export async function onRequestGet({request, env}) {
     await c.db.batch(batch);
     return back(c.origin, row.return_path || '/?account=1', [clearFlow, sessionCookie(sessionRaw)]);
   } catch {
-    return back(c.origin, '/?authError=googleFailed', [clearFlow]);
+    // Report only the failed step; never expose OAuth codes, tokens or provider replies.
+    return back(c.origin, '/?authError=' + phase, [clearFlow]);
   }
 }

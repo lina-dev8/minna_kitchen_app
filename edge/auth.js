@@ -45,7 +45,7 @@ export const config = (env, request) => {
 export const allowedReturnPath = value => {
   try {
     const u = new URL(value || '/', 'https://local.invalid');
-    if (u.origin !== 'https://local.invalid' || !['/', '/index.html'].includes(u.pathname)) return '/?account=1';
+    if (u.origin !== 'https://local.invalid' || !['/', '/index.html', '/auth-preview.html'].includes(u.pathname)) return '/?account=1';
     const p = new URLSearchParams();
     for (const key of ['e', 'page', 'invite', 'activity']) {
       const v = u.searchParams.get(key); if (v && v.length <= 512) p.set(key, v);

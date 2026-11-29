@@ -24,11 +24,19 @@ export async function onRequestGet({request, env}) {
   if (params.has('error') || !code || code.length > 4096) return back(c.origin, '/?authError=cancelled', [clearFlow]);
   let phase = 'token';
   try {
-    const tokenResponse = await fetch(c.supabase + '/auth/v1/token?grant_type=pkce', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
-      headers: {'apikey':c.key, 'Content-Type':'application/json'},
-      body: JSON.stringify({auth_code: code, code_verifier: row.verifier})
-    });
+    let tokenResponse;
+    try {
+      tokenResponse = await fetch(c.supabase + '/auth/v1/token?grant_type=pkce', {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(12000),
+        headers: {'apikey':c.key, 'Content-Type':'application/json'},
+        body: JSON.stringify({auth_code: code, code_verifier: row.verifier})
+      });
+    } catch (e) {
+      throw Object.assign(Error('TOKEN_CONNECTION'), {
+        safeAuthError: e?.name === 'TimeoutError' || e?.name === 'AbortError'
+          ? 'token_timeout' : 'token_network'
+      });
+    }
     if (!tokenResponse.ok) {
       // Supabase GoTrue responds with a machine-readable code. Whitelist it:
       // never include the auth code, token, email, request or raw response in URLs/logs.
@@ -43,7 +51,7 @@ export async function onRequestGet({request, env}) {
         ]);
         if (safe.has(candidate)) providerCode = candidate;
       } catch {}
-      const status = [400,401,403,404,422,429,500,502,503].includes(tokenResponse.status)
+      const status = [301,302,303,307,308,400,401,403,404,422,429,500,502,503].includes(tokenResponse.status)
         ? tokenResponse.status : 'other';
       throw Object.assign(Error('TOKEN_EXCHANGE'), {
         safeAuthError: 'token_' + status + (providerCode ? '_' + providerCode : '')
@@ -90,8 +98,8 @@ export async function onRequestGet({request, env}) {
     return back(c.origin, row.return_path || '/?account=1', [clearFlow, sessionCookie(sessionRaw)]);
   } catch (error) {
     // Only emit a fixed stage or whitelisted upstream error code.
-    const safe = /^token_(?:400|401|403|404|422|429|500|502|503|other)(?:_[a-z_]+)?$|^token_missing_access_token$/
+    const safe = /^(?:token_(?:(?:301|302|303|307|308|400|401|403|404|422|429|500|502|503|other)(?:_[a-z_]+)?|missing_access_token|network|timeout))$/
       .test(String(error?.safeAuthError || '')) ? error.safeAuthError : phase;
-    return back(c.origin, '/?authError=' + safe, [clearFlow]);
+    return back(c.origin, '/login.html?authError=' + safe, [clearFlow]);
   }
 }

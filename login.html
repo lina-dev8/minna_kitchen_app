@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#164d3e">
+<title>Googleでログイン | みんなのキッチン</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<style>
+:root {color-scheme:light; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif; color:#173d32; background:#f8f6ef}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 15% 10%,#e1ebe0 0,transparent 35%),#f8f6ef}
+main{box-sizing:border-box;width:min(460px,calc(100% - 32px));background:#fff;border:1px solid #e6e9df;border-radius:22px;padding:clamp(24px,5vw,42px);box-shadow:0 15px 44px #173d3212}
+.logo{display:inline-grid;place-items:center;background:#e6eee3;color:#164d3e;border-radius:18px;width:64px;height:64px;font-size:34px;margin-bottom:14px}
+h1{font-size:1.55rem;margin:0 0 8px;letter-spacing:-.03em}
+.sub{color:#62746a;line-height:1.65;font-size:.95rem}
+button,.link{box-sizing:border-box;display:block;width:100%;border:0;border-radius:12px;padding:14px 18px;background:#174f3d;color:white;font-size:1rem;font-weight:650;text-align:center;text-decoration:none;cursor:pointer;margin-top:20px}
+button:disabled{opacity:.5;cursor:wait}
+.link{background:#e7f1ea;color:#174f3d}
+#status{font-size:.88rem;color:#58695e;line-height:1.65;min-height:1.5rem;white-space:pre-line;overflow-wrap:anywhere}
+small{display:block;font-size:.77rem;color:#7c887d;margin-top:24px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+<div class="logo" aria-hidden="true">🍲</div>
+<h1>みんなのキッチン</h1>
+<p class="sub">料理を通じて、つながろう。<br>Google アカウントでログインして始めましょう。</p>
+<button id="login" type="button">Googleでログイン</button>
+<a class="link" href="/" id="enter" hidden>アプリを開く</a>
+<p id="status" role="status" aria-live="polite">ログイン状態を確認しています…</p>
+<small>プライベートな招待リンクを受け取った方は、そのリンクから参加してください。<br>一般のログインに Google アカウントを使用します。</small>
+</main>
+<script type="module">
+const btn=document.getElementById('login'),enter=document.getElementById('enter'),status=document.getElementById('status');
+function display(msg){status.textContent=msg}
+async function readSession(){
+ const r=await fetch('/api/auth/session',{credentials:'same-origin',cache:'no-store'});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(data.code||'HTTP '+r.status);
+ return data;
+}
+async function refresh(){
+ try{
+  const session=await readSession();
+  if(session.user){
+    btn.hidden=true;enter.hidden=false;
+    display('ログイン済み：'+session.user.email);
+    return;
+  }
+  btn.hidden=false;enter.hidden=true;display('Google アカウントでログインできます。');
+ }catch(e){
+  btn.disabled=true;display('ログイン設定が未完了です。サイト管理者が認証サービスを設定する必要があります。');
+ }
+}
+btn.addEventListener('click',async()=>{
+ btn.disabled=true;display('Googleに接続しています…');
+ try{
+  const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({returnTo:'/'})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(data.code||'HTTP '+res.status);
+  const url=new URL(data.url);
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/.test(url.origin))throw Error('Unexpected auth provider');
+  location.assign(url.href);
+ }catch(e){
+  display('ログインできません。認証設定を確認してください。（'+e.message+'）');
+  btn.disabled=false;
+ }
+});
+const params=new URLSearchParams(location.search);
+if(params.has('authError')) display('Googleログインを完了できませんでした。もう一度お試しください。');
+else refresh();
+</script>
+</body>
+</html>

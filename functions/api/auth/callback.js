@@ -61,17 +61,33 @@ export async function onRequestGet({request, env}) {
     if (typeof token.access_token !== 'string' || !token.access_token)
       throw Object.assign(Error('NO_TOKEN'), {safeAuthError:'token_missing_access_token'});
     phase = 'user';
-    const userResponse = await fetch(c.supabase + '/auth/v1/user', {
-      redirect:'error', signal:AbortSignal.timeout(12000),
-      headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
-    });
-    if (!userResponse.ok) throw Error('VERIFY_FAILED');
-    const user = await userResponse.json();
+    // The HTTPS PKCE token exchange is performed server-to-server against our
+    // configured Supabase project. Its signed-in user payload is supplied by
+    // Supabase itself, not by browser input. Prefer it over a redundant GET
+    // /auth/v1/user, which may fail independently after a successful exchange.
+    const isVerifiedGoogle = u => (
+      u && typeof u.id === 'string' && u.id.length > 0 &&
+      typeof u.email === 'string' && u.email.includes('@') &&
+      typeof u.email_confirmed_at === 'string' &&
+      Number.isFinite(Date.parse(u.email_confirmed_at)) &&
+      u.is_anonymous !== true &&
+      (Array.isArray(u.identities) && u.identities.some(i => i?.provider === 'google') ||
+       u.app_metadata?.provider === 'google' ||
+       Array.isArray(u.app_metadata?.providers) && u.app_metadata.providers.includes('google'))
+    );
+    let user = token.user;
+    if (!isVerifiedGoogle(user)) {
+      // Compatibility fallback for projects whose token response omits profile data.
+      const userResponse = await fetch(c.supabase + '/auth/v1/user', {
+        redirect:'manual', signal:AbortSignal.timeout(12000),
+        headers: {'apikey':c.key,'Authorization':'Bearer ' + token.access_token}
+      });
+      if (!userResponse.ok)
+        throw Object.assign(Error('VERIFY_FAILED'), {safeAuthError:'user_http_' + userResponse.status});
+      user = await userResponse.json();
+    }
     phase = 'identity';
-    if (typeof user.id !== 'string' || !user.id || typeof user.email !== 'string' ||
-        !user.email.includes('@') || !user.email_confirmed_at || user.is_anonymous ||
-        !Array.isArray(user.identities) || !user.identities.some(i => i.provider === 'google'))
-      throw Error('IDENTITY_NOT_GOOGLE');
+    if (!isVerifiedGoogle(user)) throw Error('IDENTITY_NOT_GOOGLE');
     phase = 'database';
     const account = await sha('supabase:' + c.supabase + ':' + user.id);
     const sessionRaw = randomSecret('session'), sessionHash = await sha(sessionRaw);

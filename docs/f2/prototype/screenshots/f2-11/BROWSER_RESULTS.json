@@ -1,0 +1,7 @@
+{
+  "status": "not-passed",
+  "message": "Chrome exited: SIGABRT. No browser success is claimed.",
+  "completedChecks": [],
+  "screenshots": [],
+  "browserErrors": []
+}

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createAssistantFailureLogger} from './assistant-diagnostics.js';
+const secret='PRIVATE_NAME_EMAIL_ADDRESS_DIET_TOKEN_TEXT';
+const error=Object.assign(new Error(secret),{code:'ASSISTANT_INVALID_OUTPUT',stack:secret,diagnostics:{stage:'model_schema',validationReason:'explanation_numeric_literal',validationField:'text',suggestionIndex:1,explanationIndex:2,numericReason:'fact_mismatch',numericRole:'participants',finishReason:'stop',completionTokens:721,httpStatus:200,elapsedMs:21243,rawBody:secret,request:secret,response:secret}});
+const lines=[];
+const logger=createAssistantFailureLogger({env:{NODE_ENV:'development'},logger:{warn:s=>lines.push(s)},clock:()=>100000});
+assert.equal(logger(error,{facts:{participants:[secret,secret],menu:[secret],shopping:[],requirements:[secret],rules:[secret,secret],privateText:secret}}),true);
+const record=JSON.parse(lines[0]);assert.deepEqual(record.factCounts,{participants:2,dishes:1,shoppingItems:0,requirements:1,rules:2});assert.equal(record.suggestionIndex,1);assert.equal(record.numericRole,'participants');assert.ok(!lines[0].includes(secret));
+for(const env of [{},{NODE_ENV:'production'},{NODE_ENV:'test'}])assert.equal(createAssistantFailureLogger({env,logger:{warn(){throw Error('must not log')}}})(error),false);
+assert.equal(logger(Object.assign(Error(secret),{code:'TRANSLATION_TIMEOUT'})),false);
+assert.equal(createAssistantFailureLogger({env:{NODE_ENV:'development'},logger:{warn(){throw Error(secret)}}})(error),false);
+const bad=Object.assign(Error(secret),{code:'ASSISTANT_INVALID_OUTPUT',diagnostics:{stage:secret,validationField:secret,numericReason:secret,numericRole:secret}});assert.equal(logger(bad),true);assert.ok(!lines[1].includes(secret));assert.equal(JSON.parse(lines[1]).factCounts.participants,null);
+console.log('✅ E2 terminal diagnostics: development-only metadata, fact counts, redaction, silent production, client isolation and logging-failure safety passed. No live browser/model claim.');

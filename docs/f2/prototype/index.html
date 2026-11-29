@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data: blob: https://images.pexels.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>料理会を探す · みんなのキッチン｜F2プロトタイプ</title>
+<link rel="stylesheet" href="prototype.css">
+<script defer src="model.js"></script>
+<script defer src="enrollment-model.js"></script>
+<script defer src="enrollment.js"></script>
+<script defer src="detail.js"></script>
+<script defer src="create-model.js"></script>
+<script defer src="create.js"></script>
+<script defer src="my-model.js"></script>
+<script defer src="my.js"></script>
+<script defer src="room-model.js"></script>
+<script defer src="menu-model.js"></script>
+<script defer src="menu.js"></script>
+<script defer src="shopping-model.js"></script>
+<script defer src="shopping.js"></script>
+<script defer src="tasks-model.js"></script>
+<script defer src="tasks.js"></script>
+<script defer src="schedule-model.js"></script>
+<script defer src="schedule.js"></script>
+<script defer src="finance-model.js"></script>
+<script defer src="finance.js"></script>
+<script defer src="admin-model.js"></script>
+<script defer src="admin.js"></script>
+<script defer src="room.js"></script>
+<script defer src="integration.js"></script>
+<script defer src="prototype.js"></script>
+</head>
+<body>
+<div class="prototype-banner"><span class="prototype-dot"></span><strong>F2 UI PROTOTYPE</strong><span>匿名サンプルデータ・写真はイメージ・実際の募集ではありません</span></div>
+<header class="site-header">
+ <a class="brand" data-prototype-route="home" href="?page=home" aria-label="みんなのキッチン 検索"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 15h18v5a9 9 0 0 1-18 0Z"/><path d="M4 15h24M11 8q-3-3 0-5m6 8q-3-3 0-6m6 3q-3-3 0-5" stroke-linecap="round"/></svg></span><span>みんなのキッチン<small>料理を通じて、人とつながる。</small></span></a>
+ <nav class="desktop-nav" aria-label="メインナビゲーション"></nav>
+ <label class="ui-language"><span data-text="uiLanguage">表示言語</span><select id="uiLanguage" aria-label="Appの表示言語"><option value="ja">日本語</option><option value="zh">中文</option><option value="en">English</option></select></label>
+</header>
+<main id="homePage" class="page f2-home" hidden></main>
+<main id="invitePage" class="page" hidden></main>
+<section id="finalControls" class="final-controls" hidden></section>
+<main id="searchPage" class="page">
+ <div class="breadcrumb"><span data-text="home">ホーム</span><span aria-hidden="true"> / </span><strong data-text="search">探す</strong></div>
+ <section class="page-intro"><div><p class="eyebrow">FIND YOUR TABLE</p><h1 data-text="heading">一緒につくる、その時間を探そう。</h1><p class="intro-note" data-text="subheading">いつもの料理も、誰かとつくれば新しい出会いに。</p></div><span class="area-note" data-text="nationwide">日本全国・位置情報は使用しません</span></section>
+ <form id="keywordForm" class="keyword-bar" role="search"><span aria-hidden="true" class="search-icon">⌕</span><label class="sr-only" for="keyword" data-text="keyword">キーワード</label><input id="keyword" name="q" type="search" maxlength="100" placeholder="料理名・テーマ・駅名で探す"><button type="submit" class="btn primary" data-text="searchAction">料理会を探す</button></form>
+ <div class="mobile-quick"><label><span class="sr-only" data-text="region">地域</span><select id="quickRegion" aria-label="地域のクイック選択"></select></label><button class="quick-button" id="weekend" type="button" data-text="weekend">今度の週末</button><button id="openFilters" class="quick-button filter-button" type="button"><span aria-hidden="true">☷</span> <span data-text="filters">絞り込み</span><span id="filterBadge"></span></button></div>
+ <div class="search-layout">
+  <aside class="sidebar" aria-label="検索条件"><div class="filter-title"><h2 data-text="filters">絞り込み</h2><button class="text-button" id="desktopReset" type="button" data-text="reset">リセット</button></div><form id="desktopFilters" class="filters-form"></form><p class="sidebar-note" data-text="filterPrivacy">地域・駅名は公開情報のみ。詳しい住所は表示しません。</p></aside>
+  <section class="results" aria-labelledby="resultsTitle">
+   <div class="result-toolbar"><div><p class="eyebrow" data-text="openEvents">募集中の料理会</p><h2 id="resultsTitle"><strong id="resultCount">0</strong><span data-text="resultsUnit">件の料理会</span><small data-text="sample">サンプル</small></h2></div><div class="view-toggle" role="group" aria-label="表示形式"><button type="button" data-view="list" aria-pressed="true"><span aria-hidden="true">☰</span><span data-text="list">リスト</span></button><button type="button" data-view="grid" aria-pressed="false"><span aria-hidden="true">▦</span><span data-text="grid">グリッド</span></button></div></div>
+   <div class="sort-line"><div id="activeFilters" class="active-filters" aria-label="適用中の条件"></div><span class="sort-note" data-text="sort">開催日時が近い順</span></div>
+   <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite"></p>
+   <div id="resultsBody"></div>
+   <aside class="safety-note"><span class="safety-icon" aria-hidden="true">✓</span><div><strong data-text="welcome">はじめての参加も、安心して。</strong><p data-text="safety">参加方法を確認して、自分に合う料理会を。食事制限やアレルギーは主催者と個別に確認してください。安全を保証するものではありません。</p></div></aside>
+  </section>
+ </div>
+</main>
+<main id="roomPage" class="page room-page" hidden></main>
+<main id="createPage" class="creation-page page" hidden></main>
+<main id="myPage" class="my-page page" hidden></main>
+<main id="detailPage" class="detail-page page" hidden></main>
+<footer class="site-footer"><span>MINNA KITCHEN</span><p data-text="footer">料理を通じて、人とつながる。</p><small data-text="sampleFooter">活動・人物・費用・空き枠はサンプル。写真は実際の募集と無関係の素材です。</small></footer>
+<nav class="bottom-nav" aria-label="モバイルメインナビゲーション"></nav>
+<details class="demo-controls"><summary data-text="demoControls">プロトタイプの状態確認</summary><p data-text="demoNote">以下は通信状態のシミュレーションです。実際の通信は行いません。</p><div class="demo-buttons"><button type="button" data-sim="ready" data-text="normal">通常</button><button type="button" data-sim="loading" data-text="loadingDemo">読み込み中</button><button type="button" data-sim="error" data-text="errorDemo">エラー</button><button type="button" data-sim="empty" data-text="emptyDemo">0件</button></div><small>Sample reference date: 2026-11-28 JST · No API / GPS / account access</small></details>
+<dialog id="filterDialog" class="filter-dialog" aria-labelledby="drawerTitle"><div class="drawer-handle" aria-hidden="true"></div><header class="drawer-header"><h2 id="drawerTitle" data-text="filters">絞り込み</h2><button type="button" id="closeFilters" class="icon-button" aria-label="絞り込みを閉じる">×</button></header><p class="drawer-note" data-text="draftNote">「適用する」で検索結果に反映します。</p><form id="mobileFilters" class="filters-form"></form><footer class="drawer-footer"><button type="button" id="mobileReset" class="btn secondary" data-text="reset">リセット</button><button type="submit" form="mobileFilters" class="btn primary"><span data-text="apply">適用する</span><span id="draftCount"></span></button></footer></dialog>
+<dialog id="scopeDialog" class="scope-dialog" aria-labelledby="scopeTitle"><h2 id="scopeTitle" data-text="scopeTitle">検索ページのUIプロトタイプです</h2><p data-text="scopeNote">この入口のページは今回の制作範囲外です。ログイン・作成・申込みは行いません。</p><button type="button" id="closeScope" class="btn primary" data-text="close">閉じる</button></dialog>
+</body>
+</html>

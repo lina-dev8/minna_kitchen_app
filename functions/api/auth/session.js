@@ -1,4 +1,4 @@
-import {config, fail, json, liveSession, csrf} from '../../_lib/auth.js';
+import {config, fail, json, liveSession, csrf} from '../../../edge/auth.js';
 export async function onRequestGet({request, env}) {
   const c = config(env, request); if (!c) return fail('AUTH_CONFIGURATION_MISSING', 503);
   try {

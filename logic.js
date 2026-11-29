@@ -242,7 +242,7 @@ export function normalizeEvent(input){
  }
  for(const p of ev.people){p.avatar=normalizeAvatar(p.avatar,p.id);for(const [k,v]of Object.entries({name:'',lang:'zh',allergies:'',avoid:'',likes:'',status:p.id===ev.hostId?'approved':'pending'}))if(p[k]==null)p[k]=v;}
  const occupied=occupiedSeats(ev);if(!Number.isInteger(ev.capacity)||ev.capacity<1)ev.capacity=Math.max(70,occupied);
- for(const d of ev.dishes){for(const [k,v]of Object.entries({name:'',emoji:'🍽️',desc:'',ownerId:null,taskStatus:'open',votes:[],selected:false,prep:20,cook:25,ingredients:[],pendingRecipe:null,version:1,dishType:'dish',qty:1,unit:'份',servings:d.dishType&&d.dishType!=='dish'?null:1,preference:'',avoidIngredients:'',cookingAbility:'unknown',steps:'',aiBudget:null,manualBudget:null,purchaseLocation:'',aiSuggestions:{ingredients:null,budget:null,steps:null},shoppingStarted:ev.shopping.length>0,orderCommitted:!!(d.selected||d.pendingRecipe),ownerAssignedByHost:!!d.ownerId}))if(d[k]==null)d[k]=v;}
+ for(const d of ev.dishes){for(const [k,v]of Object.entries({name:'',emoji:'🍽️',desc:'',ownerId:null,taskStatus:'open',votes:[],selected:false,prep:20,cook:25,ingredients:[],pendingRecipe:null,version:1,dishType:'dish',qty:1,unit:'份',servings:d.dishType&&d.dishType!=='dish'?null:1,preference:'',avoidIngredients:'',cookingAbility:'unknown',steps:'',aiBudget:null,manualBudget:null,purchaseLocation:'',aiSuggestions:{ingredients:null,budget:null,steps:null},shoppingStarted:ev.shopping.length>0,orderCommitted:!!(d.selected||d.pendingRecipe),ownerAssignedByHost:!!d.ownerId,volunteerRequests:[]}))if(d[k]==null)d[k]=v;}
  for(const d of ev.dishes)d.aiSuggestions={ingredients:null,budget:null,steps:null,...d.aiSuggestions};
  for(const x of ev.shopping){for(const [k,v]of Object.entries({store:'',estimate:0,actual:0,assigneeId:null,payerId:null,status:'todo',version:1,sources:[],storeManual:Object.hasOwn(x,'store')&&!!x.store,estimateEdited:Object.hasOwn(x,'estimate'),obsolete:false}))if(x[k]==null)x[k]=v;}
  const ingredients=normalizedIngredients;
@@ -255,7 +255,7 @@ export function normalizeEvent(input){
  for(const x of ev.shopping)for(const [key,value]of Object.entries({name:'',qty:0,unit:'g'}))if(x[key]==null)x[key]=value;
  ev.schemaVersion=SCHEMA_VERSION;return ev;
 }
-const dishEdits=new Set(['editOrder','setCookingAbility','editRecipe','approveRecipe','selectDish','claimDish','assignDish','dishTask']);
+const dishEdits=new Set(['editOrder','setCookingAbility','editRecipe','approveRecipe','selectDish','claimDish','assignDish','dishTask','volunteerDish','withdrawDishVolunteer','reviewDishVolunteer']);
 const shoppingEdits=new Set(['editShopping','buyItem','undoBuy','removeShopping']);
 export function actionVersion(ev,type,v={}){
  if(dishEdits.has(type))return ev.dishes?.find(d=>d.id===v.id)?.version??1;
@@ -311,9 +311,13 @@ export const templateRecipes = [
 export function recipeFor(name){const lowered=String(name).toLowerCase();const match=templateRecipes.find(t=>t.names.some(n=>lowered.includes(n.toLowerCase())||n.toLowerCase().includes(lowered)));return match?{emoji:match.emoji,prep:match.prep,cook:match.cook,ingredients:match.ingredients.map(([name,qty,unit])=>({id:uid(),name,qty,unit,purchaseLocation:'',aiBudget:null,manualBudget:null,source:'template'}))}:{emoji:'🍽️',prep:20,cook:25,ingredients:[]};}
 export function newEvent(p={}){const visibility=p.visibility??'invite';assert(EVENT_VISIBILITIES.includes(visibility),'Invalid event visibility');const venueType=p.venueType??(p.address?'privateHome':'unspecified');assert(['privateHome','publicVenue','unspecified'].includes(venueType),'Invalid venue type');const id=uid(),hostId=uid(),hostToken=accessToken('host'),date=new Date(Date.now()+4*86400000);date.setHours(18,0,0,0);const dt=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')+'T18:00';const ev={schemaVersion:SCHEMA_VERSION,detailsVersion:1,settlementVersion:1,requirementsRev:1,shoppingSourceRev:0,capacity:validateCapacity(p.capacity??70),id,title:safeText(p.title||'周末一起做饭'),datetime:p.datetime||dt,area:safeText(p.area||''),address:safeText(p.address||''),addressVisible:false,visibility,venueType,inviteMode:venueType==='privateHome'||p.address?'review':p.inviteMode==='open'?'open':'review',budget:MONEY(p.budget),hostId,hostToken,people:[{id:hostId,token:hostToken,avatar:validateAvatar(p.avatar,hostId),name:safeText(p.hostName||'主办人'),lang:p.lang||'zh',allergies:'',avoid:'',likes:'',status:'approved',joined:nowISO()}],dishes:[],pantry:[],shopping:[],expenses:[],settlementMode:'aa',customShares:{},notes:[],activity:[],created:nowISO(),rev:1};Object.assign(ev,recruitmentFields(null,p));validateRecruitment(ev);return ev;}
 export function memberFromToken(ev,token){return typeof token==='string'&&token.length>0?(ev.people||[]).find(p=>p.token===token):undefined}
-export function publicView(ev,actor){ev=normalizeEvent(ev);const actorId=actor?.id;actor=actorId?ev.people.find(p=>p.id===actorId):undefined;const copy=structuredClone(ev);delete copy.hostToken;delete copy.inviteHash;delete copy.legacyInviteAllowed;for(const p of copy.people){delete p.legacyCredentialHash;delete p.accountId;}if(actor?.status!=='approved'){return {schemaVersion:ev.schemaVersion,id:ev.id,title:ev.title,datetime:ev.datetime,area:ev.area,address:'',visibility:ev.visibility,publicationStatus:ev.publicationStatus,inviteVersion:ev.inviteVersion,inviteExpiresAt:ev.inviteExpiresAt,capacity:ev.capacity,occupied:occupiedSeats(ev),hostId:ev.hostId,people:actor?[{id:actor.id,name:actor.name,status:actor.status,avatar:actor.avatar}]:[],dishes:[],shopping:[],pantry:[],expenses:[],activity:[],budget:0,inviteMode:ev.inviteMode,rev:ev.rev};}copy.people.forEach(p=>delete p.token);if(actor?.id!==ev.hostId&&!(ev.addressVisible&&actor?.status==='approved')){copy.address='';}if(actor?.id!==ev.hostId)copy.people.forEach(p=>{if(p.id!==actor?.id){p.allergies='';p.avoid='';p.likes='';}});return copy;}
+export function publicView(ev,actor){ev=normalizeEvent(ev);const actorId=actor?.id;actor=actorId?ev.people.find(p=>p.id===actorId):undefined;const copy=structuredClone(ev);delete copy.hostToken;delete copy.inviteHash;delete copy.legacyInviteAllowed;for(const p of copy.people){delete p.legacyCredentialHash;delete p.accountId;}if(actor?.status!=='approved'){return {schemaVersion:ev.schemaVersion,id:ev.id,title:ev.title,datetime:ev.datetime,area:ev.area,address:'',visibility:ev.visibility,publicationStatus:ev.publicationStatus,inviteVersion:ev.inviteVersion,inviteExpiresAt:ev.inviteExpiresAt,capacity:ev.capacity,occupied:occupiedSeats(ev),hostId:ev.hostId,people:actor?[{id:actor.id,name:actor.name,status:actor.status,avatar:actor.avatar}]:[],dishes:[],shopping:[],pantry:[],expenses:[],activity:[],budget:0,inviteMode:ev.inviteMode,rev:ev.rev};}copy.people.forEach(p=>delete p.token);if(actor?.id!==ev.hostId&&!(ev.addressVisible&&actor?.status==='approved')){copy.address='';}if(actor?.id!==ev.hostId){
+  copy.people.forEach(p=>{if(p.id!==actor?.id){p.allergies='';p.avoid='';p.likes='';}});
+  // Applications are private to the organizer and the applicant.
+  for(const d of copy.dishes)d.volunteerRequests=(d.volunteerRequests||[]).filter(r=>r.memberId===actor?.id);
+}return copy;}
 export function logAction(ev,actor,msg){ev.activity.unshift({id:uid(),at:nowISO(),name:actor?.name||'System',text:msg});ev.activity=ev.activity.slice(0,80);ev.rev=(ev.rev||0)+1;}
-const hostOnly=new Set(['approveMember','rejectMember','setEvent','setAddressVisible','setInviteMode','selectDish','approveRecipe','setPantry','removePantry','makeShopping','setSettlement','setCustomShares','assignDish','setSchedule','removeShopping']);
+const hostOnly=new Set(['approveMember','rejectMember','setEvent','setAddressVisible','setInviteMode','selectDish','approveRecipe','setPantry','removePantry','makeShopping','setSettlement','setCustomShares','assignDish','reviewDishVolunteer','setSchedule','removeShopping']);
 function assert(ok,msg){if(!ok)throw new Error(msg)}
 function pFind(ev,id){return ev.people.find(p=>p.id===id)}
 function dFind(ev,id){return ev.dishes.find(d=>d.id===id)}
@@ -321,7 +325,7 @@ function applyActionDraft(ev, actorId, type, v={}) {
  const actor=pFind(ev,actorId);assert(actor,'Member not found');assert(actor.status==='approved','Participation is not yet approved');
  const host=actorId===ev.hostId;assert(!hostOnly.has(type)||host,'Only the organizer can do this');
  if(type==='approveMember'){assert(ev.publicationStatus!=='cancelled','Activity is cancelled');const p=pFind(ev,v.id);assert(p&&p.status==='pending','Not pending');assert(occupiedSeats(ev)<=ev.capacity,'Event capacity reached');p.status='approved';logAction(ev,actor,`Approved ${p.name}`);}
- else if(type==='rejectMember'){const p=pFind(ev,v.id);assert(p&&p.id!==ev.hostId,'Invalid participant');p.status='rejected';for(const d of ev.dishes)if(d.ownerId===p.id&&d.taskStatus!=='done'){d.ownerId=null;d.taskStatus='open';d.cookingAbility='unknown';}for(const item of ev.shopping)if(item.assigneeId===p.id&&item.status!=='bought')item.assigneeId=null;logAction(ev,actor,`Removed ${p.name}`);}
+ else if(type==='rejectMember'){const p=pFind(ev,v.id);assert(p&&p.id!==ev.hostId,'Invalid participant');p.status='rejected';for(const d of ev.dishes){for(const r of d.volunteerRequests||[])if(r.memberId===p.id&&r.status==='pending')r.status='withdrawn';if(d.ownerId===p.id&&d.taskStatus!=='done'){d.ownerId=null;d.taskStatus='open';d.cookingAbility='unknown';for(const r of d.volunteerRequests||[])if(r.memberId===p.id&&r.status==='approved')r.status='withdrawn';}}for(const item of ev.shopping)if(item.assigneeId===p.id&&item.status!=='bought')item.assigneeId=null;logAction(ev,actor,`Removed ${p.name}`);}
  else if(type==='setEvent'){if(v.visibility!==undefined){assert(EVENT_VISIBILITIES.includes(v.visibility),'Invalid event visibility');ev.visibility=v.visibility;}if(v.venueType!==undefined)ev.venueType=v.venueType;Object.assign(ev,recruitmentFields(ev,v));if(v.capacity!==undefined)ev.capacity=validateCapacity(v.capacity,occupiedSeats(ev));ev.title=safeText(v.title||ev.title);ev.datetime=v.datetime||ev.datetime;if(v.area!==undefined)ev.area=safeText(v.area);if(v.address!==undefined)ev.address=safeText(v.address);if(ev.address||ev.venueType==='privateHome'){ev.venueType='privateHome';ev.inviteMode='review';}if(v.budget!==undefined)ev.budget=MONEY(v.budget);validateRecruitment(ev);logAction(ev,actor,'Updated event details');}
  else if(type==='setAddressVisible'){ev.addressVisible=!!v.visible;logAction(ev,actor,ev.addressVisible?'Shared event address':'Hid event address');}
  else if(type==='setInviteMode'){assert(['open','review'].includes(v.mode),'Invalid mode');assert(v.mode!=='open'||!(ev.venueType==='privateHome'||ev.address),'Private home events require organizer review');ev.inviteMode=v.mode;logAction(ev,actor,'Changed invitation mode');}
@@ -339,10 +343,40 @@ function applyActionDraft(ev, actorId, type, v={}) {
   assert(['can','cannot','unknown'].includes(v.ability),'Invalid cooking ability');d.cookingAbility=v.ability;logAction(ev,actor,`Confirmed cooking ability: ${d.name}`);
  }
  else if(type==='vote'){const d=dFind(ev,v.id);assert(d,'Dish not found');d.votes=d.votes||[];if(d.votes.includes(actorId))d.votes=d.votes.filter(a=>a!==actorId);else d.votes.push(actorId);logAction(ev,actor,`Voted on ${d.name}`);}
+  else if(type==='volunteerDish'){
+   const d=dFind(ev,v.id);assert(d&&d.dishType==='dish','Only cooking dishes accept volunteers');
+   assert(!host,'The organizer can assign tasks directly');
+   assert(!d.ownerId,'A person is already assigned');
+   const prior=(d.volunteerRequests||[]).find(r=>r.memberId===actorId);
+   assert(!prior||prior.status==='withdrawn','Application already submitted or reviewed');
+   const note=safeText(v.note||'').trim().slice(0,240);
+   assert(note.length>0,'Please include a short application note');
+   if(prior){prior.status='pending';prior.note=note;prior.at=nowISO();}
+   else d.volunteerRequests.push({memberId:actorId,note,at:nowISO(),status:'pending'});
+   logAction(ev,actor,`Applied to cook ${d.name}`);
+  }
+  else if(type==='withdrawDishVolunteer'){
+   const d=dFind(ev,v.id);assert(d,'Dish not found');
+   const req=(d.volunteerRequests||[]).find(r=>r.memberId===actorId&&r.status==='pending');
+   assert(req,'No pending application to withdraw');
+   req.status='withdrawn';logAction(ev,actor,`Withdrew cooking application for ${d.name}`);
+  }
+  else if(type==='reviewDishVolunteer'){
+   const d=dFind(ev,v.id);assert(d&&d.dishType==='dish','Dish not found');
+   assert(['approve','reject'].includes(v.decision),'Invalid decision');
+   const req=(d.volunteerRequests||[]).find(r=>r.memberId===v.memberId&&r.status==='pending');
+   assert(req&&pFind(ev,req.memberId)?.status==='approved','Pending application not found');
+   if(v.decision==='approve'){
+    assert(!d.ownerId,'Dish already assigned');
+    d.ownerId=req.memberId;d.ownerAssignedByHost=true;d.taskStatus='accepted';d.cookingAbility='can';
+    for(const r of d.volunteerRequests){if(r.status==='pending')r.status=r.memberId===req.memberId?'approved':'rejected';}
+   }else req.status='rejected';
+   logAction(ev,actor,`${v.decision==='approve'?'Approved':'Rejected'} cooking application for ${d.name}`);
+  }
  else if(type==='selectDish'){const d=dFind(ev,v.id);assert(d,'Dish not found');d.selected=!!v.selected;if(d.selected)d.orderCommitted=true;logAction(ev,actor,`Updated menu: ${d.name}`);}
  else if(type==='claimDish'){const d=dFind(ev,v.id);assert(d&&d.selected,'Dish unavailable');assert(!d.ownerId||d.ownerId===actorId,'Already assigned');if(d.ownerId!==actorId)d.cookingAbility='unknown';d.ownerId=actorId;d.taskStatus='accepted';logAction(ev,actor,`Claimed ${d.name}`);}
- else if(type==='assignDish'){const d=dFind(ev,v.id);assert(d,'Dish unavailable');assert(!v.ownerId||pFind(ev,v.ownerId)?.status==='approved','Invalid assignee');if(d.ownerId!==(v.ownerId||null))d.cookingAbility='unknown';d.ownerAssignedByHost=true;d.ownerId=v.ownerId||null;d.taskStatus=d.ownerId?'pending':'open';logAction(ev,actor,`Assigned ${d.name}`);}
- else if(type==='dishTask'){const d=dFind(ev,v.id);assert(d&&d.ownerId===actorId,'Not your task');assert(['accepted','declined','done'].includes(v.status),'Invalid state');d.taskStatus=v.status;if(v.status==='declined'){d.ownerId=null;d.cookingAbility='unknown';}logAction(ev,actor,`Updated task ${d.name}`);}
+ else if(type==='assignDish'){const d=dFind(ev,v.id);assert(d,'Dish unavailable');assert(!v.ownerId||pFind(ev,v.ownerId)?.status==='approved','Invalid assignee');if(d.ownerId!==(v.ownerId||null))d.cookingAbility='unknown';d.ownerAssignedByHost=true;d.ownerId=v.ownerId||null;d.taskStatus=d.ownerId?'pending':'open';for(const r of d.volunteerRequests||[])if(r.status==='pending'||r.status==='approved')r.status=d.ownerId&&r.memberId===d.ownerId?'approved':'rejected';logAction(ev,actor,`Assigned ${d.name}`);}
+ else if(type==='dishTask'){const d=dFind(ev,v.id);assert(d&&d.ownerId===actorId,'Not your task');assert(['accepted','declined','done'].includes(v.status),'Invalid state');d.taskStatus=v.status;if(v.status==='declined'){d.ownerId=null;d.cookingAbility='unknown';for(const r of d.volunteerRequests||[])if(r.memberId===actorId&&r.status==='approved')r.status='withdrawn';}logAction(ev,actor,`Updated task ${d.name}`);}
  else if(type==='editRecipe'){const d=dFind(ev,v.id);assert(d,'Dish missing');assert(host||d.ownerId===actorId,'Not allowed to edit this item');d.pendingRecipe=recipeFields(d,v);d.orderCommitted=true;logAction(ev,actor,`Proposed recipe change: ${d.name}`);}
  else if(type==='approveRecipe'){const d=dFind(ev,v.id);assert(d&&d.pendingRecipe,'No recipe change');Object.assign(d,recipeFields(d,d.pendingRecipe));d.pendingRecipe=null;logAction(ev,actor,`Approved recipe: ${d.name}`);}
  else if(type==='setPantry'){const name=safeText(v.name).trim();assert(name,'Ingredient required');const item={id:v.id||uid(),name,qty:Math.max(0,Number(v.qty)||0),unit:safeText(v.unit)||'g',charged:!!v.charged,price:MONEY(v.price)};ev.pantry=ev.pantry.filter(a=>a.id!==item.id);ev.pantry.push(item);logAction(ev,actor,`Added host-provided ${name}`);}

@@ -1,4 +1,4 @@
-import {config, fail, getCookie, json, oauthCookie, randomSecret, requireOrigin, sha, verifier, challenge, allowedReturnPath} from '../../_lib/auth.js';
+import {config, fail, getCookie, json, oauthCookie, randomSecret, requireOrigin, sha, verifier, challenge, allowedReturnPath} from '../../../edge/auth.js';
 export async function onRequestPost({request, env}) {
   if (!requireOrigin(request)) return fail('ORIGIN_DENIED', 403);
   const c = config(env, request); if (!c) return fail('AUTH_CONFIGURATION_MISSING', 503);

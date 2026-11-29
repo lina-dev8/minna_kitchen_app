@@ -1,6 +1,5 @@
-// Entry gate for the static UI. This does not replace server-side API authorization.
-// If the new production auth backend is not yet configured, preserve the legacy
-// public prototype rather than taking the existing site offline.
+// Production UI access gate. This is NOT a substitute for API authorization.
+// Explicit private invitation links keep the guest entry path (B plan).
 const params = new URL(location.href).searchParams;
 const privateInvitation = Boolean(params.get('e') && params.get('invite'));
 async function start() {
@@ -10,17 +9,17 @@ async function start() {
         credentials: 'same-origin', cache: 'no-store',
         signal: AbortSignal.timeout(5000)
       });
-      if (response.ok) {
-        const data = await response.json();
-        if (!data || !data.user) {
-          const error = params.get('authError');
-          const redirect = '/login.html' + (error ? '?authError=' + encodeURIComponent(error.slice(0,80)) : '');
-          location.replace(redirect);
-          return;
-        }
+      if (!response.ok) throw Error('AUTH_UNAVAILABLE');
+      const data = await response.json();
+      if (!data?.user) {
+        location.replace('/login.html');
+        return;
       }
     } catch {
-      // Existing static prototype remains accessible if backend is unavailable.
+      // Fail closed: do not load the general app when identity cannot be verified.
+      // Login page displays a configuration error if auth is unavailable.
+      location.replace('/login.html');
+      return;
     }
   }
   await import('./app.js');
